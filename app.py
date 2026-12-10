@@ -222,7 +222,7 @@ def chat():
 
         details = error.read().decode("utf-8")
 
-        print("Gemini API Error:", details)
+        print("API Error occured:", details)
 
         return jsonify({
             "reply": "Gemini API error. Please try again."
