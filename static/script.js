@@ -133,7 +133,7 @@ async function sendMessage() {
     sendBtn.disabled = true;
     userInput.disabled = true;
 
-    if (welcomeScreen) welcomeScreen.remove();
+    document.getElementById("welcomeScreen")?.remove();
     appendMessage("user", message);
     userInput.value = "";
     scrollToBottom();
