@@ -407,15 +407,16 @@ function restoreArchivedChat(chatId) {
         return;
     }
 
-    const selectedIndex = archivedChats.findIndex(chat => chat.id === chatId);
-    if (selectedIndex === -1) return;
+    const selected = archivedChats.find(chat => chat.id === chatId);
+    if (!selected) return;
 
     if (conversationHistory.length > 0 && !archiveCurrentConversation()) {
         openDialog("Could not save chat", "Your current conversation could not be archived, so the saved chat was not opened.");
         return;
     }
 
-    const selected = archivedChats[selectedIndex];
+    const selectedIndex = archivedChats.findIndex(chat => chat.id === chatId);
+    if (selectedIndex === -1) return;
     conversationHistory.splice(0, conversationHistory.length, ...selected.messages);
     archivedChats.splice(selectedIndex, 1);
     saveArchivedChats();
