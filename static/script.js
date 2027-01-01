@@ -173,7 +173,13 @@ async function sendMessage() {
     if (conversationHistory.length > MAX_HISTORY_ITEMS) {
         conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_ITEMS);
     }
-    saveConversationHistory();
+    const userMessageSaved = saveConversationHistory();
+    if (!userMessageSaved) {
+        const warning = document.createElement("div");
+        warning.className = "message ai-message error-message";
+        warning.textContent = "This browser could not save your message to local chat history.";
+        chatBox.appendChild(warning);
+    }
     userInput.value = "";
     scrollToBottom();
 
@@ -218,7 +224,12 @@ async function sendMessage() {
         if (conversationHistory.length > MAX_HISTORY_ITEMS) {
             conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_ITEMS);
         }
-        saveConversationHistory();
+        if (!saveConversationHistory()) {
+            const warning = document.createElement("div");
+            warning.className = "message ai-message error-message";
+            warning.textContent = "Your reply is visible, but this browser could not save the updated conversation.";
+            chatBox.appendChild(warning);
+        }
         scrollToBottom();
     } catch (error) {
         typingIndicator.remove();
@@ -424,8 +435,13 @@ function startNewChat() {
         return;
     }
 
+    const previousConversation = conversationHistory.slice();
     conversationHistory.length = 0;
-    saveConversationHistory();
+    if (!saveConversationHistory()) {
+        conversationHistory.push(...previousConversation);
+        openDialog("Could not start new chat", "The browser could not update the active conversation. Your current chat has been kept and was also saved in Chat History.");
+        return;
+    }
     renderCurrentConversation();
     closeMenus();
     userInput.focus();
