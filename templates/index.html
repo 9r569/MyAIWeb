@@ -19,9 +19,12 @@
                     <p>Your AI Assistant</p>
                 </div>
             </div>
-            <div class="online-status">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span>Ready to help</span>
+            <div class="header-actions">
+                <div class="online-status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>Ready to help</span>
+                </div>
+                <button id="clearChatBtn" class="clear-chat-btn" type="button">Clear chat</button>
             </div>
         </header>
 
@@ -34,6 +37,7 @@
         </main>
 
         <footer class="chat-input">
+            <p class="privacy-note">Messages and recent conversation context are sent to Google Gemini. Chat history is saved in this browser.</p>
             <label class="visually-hidden" for="userInput">Your message</label>
             <input
                 type="text"
