@@ -482,6 +482,34 @@ function renderArchivedChatList(parent, filterText = "") {
             count.textContent = `${chat.messages.length} messages`;
             restore.append(title, date, count);
 
+            const actions = document.createElement("div");
+            actions.className = "history-actions";
+
+            const more = document.createElement("button");
+            more.type = "button";
+            more.className = "history-more";
+            more.dataset.historyMenu = chat.id;
+            more.textContent = "⋮";
+            more.setAttribute("aria-label", `More actions for ${chat.title || "saved conversation"}`);
+            more.setAttribute("aria-expanded", "false");
+
+            const menu = document.createElement("div");
+            menu.className = "history-item-menu";
+            menu.hidden = true;
+
+            const share = document.createElement("button");
+            share.type = "button";
+            share.dataset.shareChat = chat.id;
+            share.textContent = "Share";
+
+            const rename = document.createElement("button");
+            rename.type = "button";
+            rename.dataset.renameChat = chat.id;
+            rename.textContent = "Rename";
+
+            menu.append(share, rename);
+            actions.appendChild(more);
+
             const remove = document.createElement("button");
             remove.type = "button";
             remove.className = "history-delete";
@@ -489,11 +517,111 @@ function renderArchivedChatList(parent, filterText = "") {
             remove.textContent = "Delete";
             remove.setAttribute("aria-label", `Delete ${chat.title || "saved conversation"}`);
 
-            entry.append(restore, remove);
+            entry.append(restore, actions, remove);
+            actions.appendChild(menu);
             list.appendChild(entry);
         });
     }
     parent.appendChild(list);
+}
+
+function renameArchivedChat(chatId) {
+    const chat = archivedChats.find(item => item.id === chatId);
+    if (!chat) return;
+
+    openDialog("Rename conversation", parent => {
+        const form = document.createElement("form");
+        form.className = "history-rename-form";
+        const label = document.createElement("label");
+        label.htmlFor = "historyRenameInput";
+        label.textContent = "Conversation name";
+        const input = document.createElement("input");
+        input.id = "historyRenameInput";
+        input.type = "text";
+        input.maxLength = 100;
+        input.required = true;
+        input.value = chat.title || "";
+        input.className = "history-search";
+        const controls = document.createElement("div");
+        controls.className = "history-rename-controls";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "dialog-action history-rename-cancel";
+        cancel.textContent = "Cancel";
+        cancel.addEventListener("click", closeDialog);
+        const save = document.createElement("button");
+        save.type = "submit";
+        save.className = "dialog-action";
+        save.textContent = "Save";
+        controls.append(cancel, save);
+        form.append(label, input, controls);
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            const nextTitle = input.value.trim();
+            if (!nextTitle) {
+                input.focus();
+                return;
+            }
+            const previousTitle = chat.title;
+            chat.title = nextTitle;
+            chat.updatedAt = Date.now();
+            if (!saveArchivedChats()) {
+                chat.title = previousTitle;
+                openDialog("Could not rename chat", "The browser could not save this new conversation name. Your existing name has been kept.");
+                return;
+            }
+            showChatHistory();
+        });
+        parent.appendChild(form);
+        input.focus();
+        input.select();
+    });
+}
+
+async function shareArchivedChat(chatId) {
+    const chat = archivedChats.find(item => item.id === chatId);
+    if (!chat) return;
+
+    const transcript = [
+        chat.title || "Untitled conversation",
+        new Date(chat.updatedAt).toLocaleString(),
+        "",
+        ...chat.messages.map(message => {
+            const speaker = message.role === "user" ? "You" : "WAREALLY AI ASSISTANT";
+            return speaker + ": " + message.parts[0].text;
+        })
+    ].join("\\n");
+
+    if (navigator.share) {
+        try {
+            await navigator.share({ title: chat.title || "Chat conversation", text: transcript });
+            return;
+        } catch (error) {
+            if (error && error.name === "AbortError") return;
+            console.warn("Native sharing failed; trying clipboard fallback.", error);
+        }
+    }
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(transcript);
+        } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = transcript;
+            temporary.setAttribute("readonly", "");
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard copy was not available.");
+        }
+        openDialog("Conversation copied", "The conversation text has been copied. You can now paste and share it in another app.");
+    } catch (error) {
+        console.error("Could not share this conversation.", error);
+        openDialog("Unable to share conversation", "This browser could not open the share sheet or copy the conversation. Try another browser or device.");
+    }
 }
 
 function showChatHistory() {
@@ -723,6 +851,33 @@ document.addEventListener("click", event => {
         if (action === "privacy") showPrivacyPanel();
         if (action === "settings") showSettingsPanel();
         if (action === "close-dialog") closeDialog();
+        return;
+    }
+
+    const historyMenuButton = event.target.closest("[data-history-menu]");
+    if (historyMenuButton) {
+        const entry = historyMenuButton.closest(".history-entry");
+        const menu = entry && entry.querySelector(".history-item-menu");
+        const shouldOpen = menu && menu.hidden;
+        document.querySelectorAll(".history-item-menu").forEach(item => { item.hidden = true; });
+        document.querySelectorAll("[data-history-menu]").forEach(item => item.setAttribute("aria-expanded", "false"));
+        if (menu && shouldOpen) {
+            menu.hidden = false;
+            historyMenuButton.setAttribute("aria-expanded", "true");
+        }
+        return;
+    }
+
+    const shareButton = event.target.closest("[data-share-chat]");
+    if (shareButton) {
+        document.querySelectorAll(".history-item-menu").forEach(item => { item.hidden = true; });
+        shareArchivedChat(shareButton.dataset.shareChat);
+        return;
+    }
+
+    const renameButton = event.target.closest("[data-rename-chat]");
+    if (renameButton) {
+        renameArchivedChat(renameButton.dataset.renameChat);
         return;
     }
 
