@@ -163,11 +163,17 @@ async function sendMessage() {
     const message = userInput.value.trim();
     if (!message || sendBtn.disabled) return;
 
+    const requestHistory = getRequestHistory();
     sendBtn.disabled = true;
     userInput.disabled = true;
 
     document.getElementById("welcomeScreen")?.remove();
     appendMessage("user", message);
+    conversationHistory.push({ role: "user", parts: [{ text: message }] });
+    if (conversationHistory.length > MAX_HISTORY_ITEMS) {
+        conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_ITEMS);
+    }
+    saveConversationHistory();
     userInput.value = "";
     scrollToBottom();
 
@@ -185,7 +191,7 @@ async function sendMessage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 message,
-                history: getRequestHistory()
+                history: requestHistory
             })
         });
 
@@ -208,10 +214,7 @@ async function sendMessage() {
         typingIndicator.remove();
         appendMessage("model", reply);
 
-        conversationHistory.push(
-            { role: "user", parts: [{ text: message }] },
-            { role: "model", parts: [{ text: reply }] }
-        );
+        conversationHistory.push({ role: "model", parts: [{ text: reply }] });
         if (conversationHistory.length > MAX_HISTORY_ITEMS) {
             conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_ITEMS);
         }
@@ -259,7 +262,15 @@ function readArchivedChats() {
                 typeof chat.id === "string" &&
                 typeof chat.title === "string" &&
                 typeof chat.updatedAt === "number" &&
-                Array.isArray(chat.messages)
+                Array.isArray(chat.messages) &&
+                chat.messages.length > 0 &&
+                chat.messages.every(item =>
+                    item &&
+                    (item.role === "user" || item.role === "model") &&
+                    Array.isArray(item.parts) &&
+                    item.parts[0] &&
+                    typeof item.parts[0].text === "string"
+                )
             )
             .slice(0, MAX_ARCHIVED_CHATS);
     } catch (error) {
@@ -420,35 +431,85 @@ function startNewChat() {
     userInput.focus();
 }
 
-function showChatHistory() {
-    openDialog("Chat History", parent => {
-        if (archivedChats.length === 0) {
-            addDialogParagraph(parent, "No saved chats yet.");
-            addDialogNote(parent, "Start a New Chat to save your current conversation here. Chats are stored only in this browser.");
-            return;
-        }
+function renderArchivedChatList(parent, filterText = "") {
+    const query = filterText.trim().toLocaleLowerCase();
+    const matches = archivedChats.filter(chat =>
+        chat.title.toLocaleLowerCase().includes(query) ||
+        new Date(chat.updatedAt).toLocaleString().toLocaleLowerCase().includes(query)
+    );
 
-        const list = document.createElement("div");
-        list.className = "history-list";
+    const summary = document.createElement("p");
+    summary.className = "history-summary";
+    summary.textContent = `${matches.length} of ${archivedChats.length} saved conversations`;
+    parent.appendChild(summary);
 
-        archivedChats.forEach(chat => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "history-entry";
-            button.dataset.restoreChat = chat.id;
+    const list = document.createElement("div");
+    list.className = "history-list";
+
+    if (matches.length === 0) {
+        addDialogParagraph(list, query ? "No conversations match your search." : "No saved chats yet.");
+    } else {
+        matches.forEach(chat => {
+            const entry = document.createElement("article");
+            entry.className = "history-entry";
+
+            const restore = document.createElement("button");
+            restore.type = "button";
+            restore.className = "history-restore";
+            restore.dataset.restoreChat = chat.id;
 
             const title = document.createElement("strong");
-            title.textContent = chat.title;
-
+            title.textContent = chat.title || "Untitled conversation";
             const date = document.createElement("small");
             date.textContent = new Date(chat.updatedAt).toLocaleString();
+            const count = document.createElement("small");
+            count.textContent = `${chat.messages.length} messages`;
+            restore.append(title, date, count);
 
-            button.append(title, date);
-            list.appendChild(button);
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "history-delete";
+            remove.dataset.deleteChat = chat.id;
+            remove.textContent = "Delete";
+            remove.setAttribute("aria-label", `Delete ${chat.title || "saved conversation"}`);
+
+            entry.append(restore, remove);
+            list.appendChild(entry);
         });
+    }
+    parent.appendChild(list);
+}
 
-        parent.appendChild(list);
-        addDialogNote(parent, "Saved conversations are stored locally in this browser, not in an online account.");
+function showChatHistory() {
+    openDialog("Chat History", parent => {
+        const toolbar = document.createElement("div");
+        toolbar.className = "history-toolbar";
+        const search = document.createElement("input");
+        search.type = "search";
+        search.className = "history-search";
+        search.placeholder = "Search saved conversations...";
+        search.setAttribute("aria-label", "Search saved conversations");
+
+        const listHost = document.createElement("div");
+        listHost.className = "history-results";
+        const render = () => {
+            listHost.replaceChildren();
+            renderArchivedChatList(listHost, search.value);
+        };
+        search.addEventListener("input", render);
+        toolbar.appendChild(search);
+        parent.append(toolbar, listHost);
+
+        if (archivedChats.length > 0) {
+            const deleteAll = document.createElement("button");
+            deleteAll.type = "button";
+            deleteAll.className = "dialog-action history-delete-all";
+            deleteAll.dataset.deleteAllChats = "true";
+            deleteAll.textContent = "Delete all saved chats";
+            parent.appendChild(deleteAll);
+        }
+        addDialogNote(parent, "Saved conversations are stored locally in this browser. Restoring opens a copy; the saved archive remains available.");
+        render();
     });
 }
 
@@ -457,24 +518,56 @@ function restoreArchivedChat(chatId) {
         openDialog("Please wait", "A message is still being processed. Restore a saved chat after the current response finishes.");
         return;
     }
-
     const selected = archivedChats.find(chat => chat.id === chatId);
-    if (!selected) return;
+    if (!selected) {
+        openDialog("Chat unavailable", "This saved conversation could not be found. Refresh Chat History and try again.");
+        return;
+    }
 
-    if (conversationHistory.length > 0 && !archiveCurrentConversation()) {
+    const previousConversation = conversationHistory.slice();
+    if (previousConversation.length > 0 && !archiveCurrentConversation()) {
         openDialog("Could not save chat", "Your current conversation could not be archived, so the saved chat was not opened.");
         return;
     }
 
-    const selectedIndex = archivedChats.findIndex(chat => chat.id === chatId);
-    if (selectedIndex === -1) return;
-    conversationHistory.splice(0, conversationHistory.length, ...selected.messages);
-    archivedChats.splice(selectedIndex, 1);
-    saveArchivedChats();
-    saveConversationHistory();
+    conversationHistory.splice(0, conversationHistory.length, ...selected.messages.map(item => ({
+        role: item.role,
+        parts: [{ text: item.parts[0].text }]
+    })));
+    if (!saveConversationHistory()) {
+        conversationHistory.splice(0, conversationHistory.length, ...previousConversation);
+        openDialog("Could not restore chat", "The browser could not save this conversation as the active chat. Your previous conversation has been restored.");
+        return;
+    }
     closeDialog();
     renderCurrentConversation();
     userInput.focus();
+}
+
+function deleteArchivedChat(chatId) {
+    const index = archivedChats.findIndex(chat => chat.id === chatId);
+    if (index === -1) return;
+    const previous = archivedChats.slice();
+    archivedChats.splice(index, 1);
+    if (!saveArchivedChats()) {
+        archivedChats = previous;
+        openDialog("Could not delete chat", "The browser could not update saved Chat History. No saved conversation was deleted.");
+        return;
+    }
+    showChatHistory();
+}
+
+function deleteAllArchivedChats() {
+    if (archivedChats.length === 0) return;
+    if (!window.confirm("Delete all saved conversations? This cannot be undone.")) return;
+    const previous = archivedChats.slice();
+    archivedChats = [];
+    if (!saveArchivedChats()) {
+        archivedChats = previous;
+        openDialog("Could not delete chats", "The browser could not update saved Chat History. Your saved conversations have been kept.");
+        return;
+    }
+    showChatHistory();
 }
 
 function showExplorePanel() {
@@ -612,8 +705,23 @@ document.addEventListener("click", event => {
         return;
     }
 
-    if (event.target.closest("[data-restore-chat]")) {
-        restoreArchivedChat(event.target.closest("[data-restore-chat]").dataset.restoreChat);
+    const restoreButton = event.target.closest("[data-restore-chat]");
+    if (restoreButton) {
+        restoreArchivedChat(restoreButton.dataset.restoreChat);
+        return;
+    }
+
+    const deleteButton = event.target.closest("[data-delete-chat]");
+    if (deleteButton) {
+        const chat = archivedChats.find(item => item.id === deleteButton.dataset.deleteChat);
+        if (chat && window.confirm(`Delete "${chat.title}" from Chat History?`)) {
+            deleteArchivedChat(chat.id);
+        }
+        return;
+    }
+
+    if (event.target.closest("[data-delete-all-chats]")) {
+        deleteAllArchivedChats();
         return;
     }
 
