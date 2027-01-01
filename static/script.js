@@ -404,19 +404,13 @@ function renderCurrentConversation() {
 }
 
 function startNewChat() {
-    if (sendBtn.disabled) {
-        openDialog("Please wait", "A message is still being processed. Start a new chat after the current response finishes.");
-        return;
-    }
+    // Do not interrupt an in-flight request; silently wait for it to finish.
+    if (sendBtn.disabled) return;
 
-    if (conversationHistory.length > 0) {
-        if (!window.confirm("Start a new chat? Your current conversation will be saved in Chat History.")) {
-            return;
-        }
-        if (!archiveCurrentConversation()) {
-            openDialog("Could not save chat", "This browser could not save the current conversation to Chat History. Your existing conversation has been kept.");
-            return;
-        }
+    // Archive the current conversation silently before starting a blank one.
+    if (conversationHistory.length > 0 && !archiveCurrentConversation()) {
+        openDialog("Could not save chat", "This browser could not save the current conversation to Chat History. Your existing conversation has been kept.");
+        return;
     }
 
     conversationHistory.length = 0;
