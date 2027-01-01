@@ -1,86 +1,58 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>WAREALLY CHATBOT</title>
-
+    <meta name="theme-color" content="#294d70">
+    <meta name="description" content="WAREALLY AI Assistant — ask questions, learn new things and explore ideas.">
+    <title>WAREALLY AI ASSISTANT</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/static/style.css">
 </head>
-
 <body>
-
     <div class="chat-container">
-
-        <!-- HEADER -->
         <header class="chat-header">
-
             <div class="brand">
-                <div class="brand-logo">W</div>
-
+                <div class="brand-logo" aria-hidden="true">W</div>
                 <div class="brand-info">
-                    <h2>WAREALLY CHATBOT</h2>
+                    <h2>WAREALLY AI ASSISTANT</h2>
                     <p>Your AI Assistant</p>
                 </div>
             </div>
-
-            <div class="online-status">
-                <span class="status-dot"></span>
-                Online
+            <div class="header-actions">
+                <div class="online-status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>Ready to help</span>
+                </div>
+                <button id="clearChatBtn" class="clear-chat-btn" type="button">Clear chat</button>
             </div>
-
         </header>
 
-
-        <!-- CHAT AREA -->
-        <main class="chat-box" id="chatBox">
-
-            <!-- WELCOME SCREEN -->
-            <div class="welcome-screen" id="welcomeScreen">
-
-                <div class="welcome-logo">W</div>
-
-                <h1>Welcome to Wareally</h1>
-
-                <p>
-                    Your intelligent AI assistant.
-                    Ask questions, learn new things
-                    and explore ideas.
-                </p>
-
-            </div>
-
+        <main class="chat-box" id="chatBox" aria-label="Conversation" aria-live="polite">
+            <section class="welcome-screen" id="welcomeScreen">
+                <div class="welcome-logo" aria-hidden="true">W</div>
+                <h1>Welcome to WAREALLY</h1>
+                <p>Your intelligent AI assistant. Ask questions, learn new things and explore ideas.</p>
+            </section>
         </main>
 
-
-        <!-- MESSAGE INPUT -->
         <footer class="chat-input">
-
+            <p class="privacy-note">Messages and recent conversation context are sent to Google Gemini. Chat history is saved in this browser.</p>
+            <label class="visually-hidden" for="userInput">Your message</label>
             <input
                 type="text"
                 id="userInput"
                 placeholder="Message Wareally..."
                 autocomplete="off"
+                maxlength="20000"
+                aria-label="Message Wareally"
             >
-
-            <button id="sendBtn" aria-label="Send message">
-                Send
-            </button>
-
+            <button id="sendBtn" type="button" aria-label="Send message">Send</button>
         </footer>
-
     </div>
 
-
-    <!-- MARKDOWN LIBRARIES -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-
-    <!-- MAIN JAVASCRIPT -->
-    <script src="/static/script.js"></script>
-
+    <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+    <script defer src="/static/script.js"></script>
 </body>
 </html>
