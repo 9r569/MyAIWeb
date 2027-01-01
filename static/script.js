@@ -28,6 +28,18 @@ function readConversationHistory() {
 
 const conversationHistory = readConversationHistory();
 
+function getRequestHistory() {
+    let totalChars = 0;
+    const selected = [];
+    for (const item of conversationHistory.slice(-MAX_HISTORY_ITEMS).reverse()) {
+        const text = item.parts[0].text;
+        if (totalChars + text.length > 24000) continue;
+        selected.unshift(item);
+        totalChars += text.length;
+    }
+    return selected;
+}
+
 function saveConversationHistory() {
     try {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(conversationHistory));
@@ -36,6 +48,35 @@ function saveConversationHistory() {
         console.warn("Chat history could not be saved in this browser.", error);
         return false;
     }
+}
+
+const clearChatBtn = document.getElementById("clearChatBtn");
+
+function showWelcomeScreen() {
+    const section = document.createElement("section");
+    section.className = "welcome-screen";
+    section.id = "welcomeScreen";
+    const logo = document.createElement("div");
+    logo.className = "welcome-logo";
+    logo.setAttribute("aria-hidden", "true");
+    logo.textContent = "W";
+    const heading = document.createElement("h1");
+    heading.textContent = "Welcome to WAREALLY";
+    const description = document.createElement("p");
+    description.textContent = "Your intelligent AI assistant. Ask questions, learn new things and explore ideas.";
+    section.append(logo, heading, description);
+    chatBox.appendChild(section);
+}
+
+if (clearChatBtn) {
+    clearChatBtn.addEventListener("click", () => {
+        if (!window.confirm("Clear this conversation and its saved browser history?")) return;
+        conversationHistory.length = 0;
+        saveConversationHistory();
+        chatBox.replaceChildren();
+        showWelcomeScreen();
+        userInput.focus();
+    });
 }
 
 function scrollToBottom() {
@@ -111,7 +152,7 @@ async function sendMessage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 message,
-                history: conversationHistory.slice(-MAX_HISTORY_ITEMS)
+                history: getRequestHistory()
             })
         });
 
