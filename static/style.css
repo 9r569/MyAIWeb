@@ -585,7 +585,9 @@ body {
 }
 
 .quick-menu-panel {
+    top: calc(100% + 6px);
     right: 12px;
+    z-index: 40;
 }
 
 .menu-heading {
@@ -894,5 +896,70 @@ body {
     .main-menu-panel,
     .main-menu-overlay {
         transition-duration: 0.01ms;
+    }
+}
+
+
+/* FUNCTIONAL QUICK-MENU SETTINGS */
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid #edf0f3;
+    cursor: pointer;
+}
+
+.setting-row:last-of-type {
+    border-bottom: 0;
+}
+
+.setting-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.setting-copy strong {
+    color: #263445;
+    font-size: 14px;
+}
+
+.setting-copy small {
+    color: #778493;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.setting-toggle {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    accent-color: #294d70;
+    cursor: pointer;
+}
+
+.large-chat-text .message {
+    font-size: 16px;
+}
+
+.large-chat-text .ai-message pre code {
+    font-size: 14px;
+}
+
+@media (max-width: 600px) {
+    .quick-menu-panel {
+        right: 8px;
+        width: min(280px, calc(100vw - 24px));
+    }
+
+    .setting-copy strong {
+        font-size: 14px;
+    }
+
+    .setting-copy small {
+        font-size: 12px;
     }
 }
