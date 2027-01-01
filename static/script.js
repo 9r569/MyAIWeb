@@ -693,8 +693,13 @@ function clearCurrentChat() {
     }
     if (!window.confirm("Clear this conversation? Saved chats in Chat History will remain.")) return;
 
+    const previousConversation = conversationHistory.slice();
     conversationHistory.length = 0;
-    saveConversationHistory();
+    if (!saveConversationHistory()) {
+        conversationHistory.push(...previousConversation);
+        openDialog("Could not clear chat", "The browser could not update the active conversation. Your current chat has been kept.");
+        return;
+    }
     renderCurrentConversation();
     closeMenus();
     userInput.focus();
