@@ -819,3 +819,80 @@ body {
         padding: 12px;
     }
 }
+
+
+/* MAIN NAVIGATION DRAWER — slides in below the header */
+.chat-container {
+    --header-height: 76px;
+}
+
+@media (max-width: 600px) {
+    .chat-container {
+        --header-height: 68px;
+    }
+}
+
+@media (max-width: 420px) {
+    .chat-container {
+        --header-height: 64px;
+    }
+}
+
+.main-menu-overlay {
+    position: absolute;
+    top: var(--header-height);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    width: 100%;
+    border: 0;
+    background: rgba(18, 30, 44, 0.42);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 260ms ease;
+}
+
+.main-menu-overlay.is-visible {
+    opacity: 1;
+}
+
+.main-menu-overlay[hidden] {
+    display: none !important;
+}
+
+.main-menu-panel {
+    position: absolute;
+    top: var(--header-height);
+    right: auto;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    width: 50%;
+    max-width: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 0;
+    border-left: 0;
+    border-bottom: 0;
+    border-radius: 0 14px 14px 0;
+    box-shadow: 8px 0 28px rgba(25, 45, 65, 0.18);
+    transform: translateX(-105%);
+    transition: transform 260ms ease;
+    will-change: transform;
+}
+
+.main-menu-panel.is-open {
+    transform: translateX(0);
+}
+
+.main-menu-panel:not([hidden]) {
+    display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .main-menu-panel,
+    .main-menu-overlay {
+        transition-duration: 0.01ms;
+    }
+}

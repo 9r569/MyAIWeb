@@ -206,6 +206,7 @@ loadChatHistory();
 const mainMenuBtn = document.getElementById("mainMenuBtn");
 const quickMenuBtn = document.getElementById("quickMenuBtn");
 const mainMenuPanel = document.getElementById("mainMenuPanel");
+const mainMenuOverlay = document.getElementById("mainMenuOverlay");
 const quickMenuPanel = document.getElementById("quickMenuPanel");
 const contentDialog = document.getElementById("contentDialog");
 const dialogTitle = document.getElementById("dialogTitle");
@@ -247,19 +248,42 @@ function saveArchivedChats() {
 }
 
 function closeMenus() {
-    mainMenuPanel.hidden = true;
-    quickMenuPanel.hidden = true;
+    mainMenuPanel.classList.remove("is-open");
+    mainMenuOverlay.classList.remove("is-visible");
     mainMenuBtn.setAttribute("aria-expanded", "false");
+    quickMenuPanel.hidden = true;
     quickMenuBtn.setAttribute("aria-expanded", "false");
+    mainMenuOverlay.hidden = true;
 }
 
+mainMenuPanel.addEventListener("transitionend", event => {
+    if (event.propertyName === "transform" && !mainMenuPanel.classList.contains("is-open")) {
+        mainMenuPanel.hidden = true;
+    }
+});
+
+mainMenuOverlay.addEventListener("click", closeMenus);
+
 function toggleMenu(which) {
-    const target = which === "main" ? mainMenuPanel : quickMenuPanel;
-    const button = which === "main" ? mainMenuBtn : quickMenuBtn;
-    const shouldOpen = target.hidden;
+    if (which === "main") {
+        const shouldOpen = mainMenuPanel.hidden || !mainMenuPanel.classList.contains("is-open");
+        closeMenus();
+        if (shouldOpen) {
+            mainMenuPanel.hidden = false;
+            mainMenuOverlay.hidden = false;
+            requestAnimationFrame(() => {
+                mainMenuPanel.classList.add("is-open");
+                mainMenuOverlay.classList.add("is-visible");
+            });
+            mainMenuBtn.setAttribute("aria-expanded", "true");
+        }
+        return;
+    }
+
+    const shouldOpen = quickMenuPanel.hidden;
     closeMenus();
-    target.hidden = !shouldOpen;
-    button.setAttribute("aria-expanded", String(shouldOpen));
+    quickMenuPanel.hidden = !shouldOpen;
+    quickMenuBtn.setAttribute("aria-expanded", String(shouldOpen));
 }
 
 function openDialog(title, content) {
