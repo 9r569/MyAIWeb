@@ -564,7 +564,6 @@ function renameArchivedChat(chatId) {
             }
             const previousTitle = chat.title;
             chat.title = nextTitle;
-            chat.updatedAt = Date.now();
             if (!saveArchivedChats()) {
                 chat.title = previousTitle;
                 openDialog("Could not rename chat", "The browser could not save this new conversation name. Your existing name has been kept.");
@@ -590,7 +589,7 @@ async function shareArchivedChat(chatId) {
             const speaker = message.role === "user" ? "You" : "WAREALLY AI ASSISTANT";
             return speaker + ": " + message.parts[0].text;
         })
-    ].join("\\n");
+    ].join("\n");
 
     if (navigator.share) {
         try {
