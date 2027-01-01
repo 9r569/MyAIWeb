@@ -31,6 +31,13 @@
                     aria-controls="quickMenuPanel">
                 <span aria-hidden="true">⋮</span>
             </button>
+        <div id="quickMenuPanel" class="menu-panel quick-menu-panel" hidden>
+            <p class="menu-heading">QUICK ACTIONS</p>
+            <button class="menu-item" type="button" data-action="service-status">Assistant Status</button>
+            <button class="menu-item" type="button" data-action="clear-chat">Clear Chat</button>
+            <button class="menu-item" type="button" data-action="privacy">Privacy Information</button>
+            <button class="menu-item" type="button" data-action="settings">Settings</button>
+        </div>
         </header>
 
         <button id="mainMenuOverlay" class="main-menu-overlay" type="button" aria-label="Close navigation menu" hidden></button>
@@ -44,13 +51,6 @@
             <button class="menu-item" type="button" data-action="about"><span aria-hidden="true">ⓘ</span> About WAREALLY</button>
         </nav>
 
-        <div id="quickMenuPanel" class="menu-panel quick-menu-panel" hidden>
-            <p class="menu-heading">QUICK ACTIONS</p>
-            <button class="menu-item" type="button" data-action="service-status">Assistant Status</button>
-            <button class="menu-item" type="button" data-action="clear-chat">Clear Chat</button>
-            <button class="menu-item" type="button" data-action="privacy">Privacy Information</button>
-            <button class="menu-item" type="button" data-action="settings">Settings</button>
-        </div>
 
         <main class="chat-box" id="chatBox" aria-label="Conversation" aria-live="polite">
             <section class="welcome-screen" id="welcomeScreen">
