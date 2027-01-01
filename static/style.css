@@ -438,3 +438,74 @@ body {
         font-size: 10px;
     }
 }
+
+/* RESPONSIVE HEADER FIT */
+.chat-header,
+.brand,
+.brand-info,
+.header-actions {
+    min-width: 0;
+}
+
+.brand {
+    flex: 1 1 auto;
+}
+
+.brand-info h2 {
+    overflow-wrap: anywhere;
+}
+
+.header-actions {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 420px) {
+    .chat-header {
+        min-height: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .brand {
+        flex: 1 1 100%;
+        gap: 10px;
+    }
+
+    .brand-logo {
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+    }
+
+    .brand-info {
+        flex: 1 1 auto;
+    }
+
+    .brand-info h2 {
+        font-size: 14px;
+        line-height: 1.25;
+    }
+
+    .brand-info p {
+        margin-top: 3px;
+    }
+
+    .header-actions {
+        flex: 1 1 100%;
+        justify-content: space-between;
+        gap: 10px;
+        padding-left: 48px;
+    }
+
+    .online-status {
+        font-size: 11px;
+    }
+
+    .clear-chat-btn {
+        min-height: 34px;
+        padding: 7px 10px;
+        white-space: nowrap;
+    }
+}
