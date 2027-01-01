@@ -94,6 +94,8 @@ def _allow_chat_request(client_key, now=None):
             ]
             for key in stale:
                 _rate_events.pop(key, None)
+            while len(_rate_events) > 5000:
+                _rate_events.pop(next(iter(_rate_events)))
 
         events = _rate_events[client_key]
         while events and events[0] <= day_cutoff:
