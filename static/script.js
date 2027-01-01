@@ -200,3 +200,349 @@ async function sendMessage() {
 }
 
 loadChatHistory();
+
+
+// HEADER MENUS, CHAT ARCHIVES, AND INFORMATION PANELS
+const mainMenuBtn = document.getElementById("mainMenuBtn");
+const quickMenuBtn = document.getElementById("quickMenuBtn");
+const mainMenuPanel = document.getElementById("mainMenuPanel");
+const quickMenuPanel = document.getElementById("quickMenuPanel");
+const contentDialog = document.getElementById("contentDialog");
+const dialogTitle = document.getElementById("dialogTitle");
+const dialogContent = document.getElementById("dialogContent");
+const closeDialogBtn = document.getElementById("closeDialogBtn");
+
+const ARCHIVE_KEY = "wareallyChatArchives";
+const MAX_ARCHIVED_CHATS = 20;
+
+function readArchivedChats() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "[]");
+        if (!Array.isArray(stored)) return [];
+        return stored
+            .filter(chat =>
+                chat &&
+                typeof chat.id === "string" &&
+                typeof chat.title === "string" &&
+                typeof chat.updatedAt === "number" &&
+                Array.isArray(chat.messages)
+            )
+            .slice(0, MAX_ARCHIVED_CHATS);
+    } catch (error) {
+        console.warn("Saved chat archive could not be read.", error);
+        return [];
+    }
+}
+
+let archivedChats = readArchivedChats();
+
+function saveArchivedChats() {
+    try {
+        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archivedChats));
+        return true;
+    } catch (error) {
+        console.warn("Chat archive could not be saved in this browser.", error);
+        return false;
+    }
+}
+
+function closeMenus() {
+    mainMenuPanel.hidden = true;
+    quickMenuPanel.hidden = true;
+    mainMenuBtn.setAttribute("aria-expanded", "false");
+    quickMenuBtn.setAttribute("aria-expanded", "false");
+}
+
+function toggleMenu(which) {
+    const target = which === "main" ? mainMenuPanel : quickMenuPanel;
+    const button = which === "main" ? mainMenuBtn : quickMenuBtn;
+    const shouldOpen = target.hidden;
+    closeMenus();
+    target.hidden = !shouldOpen;
+    button.setAttribute("aria-expanded", String(shouldOpen));
+}
+
+function openDialog(title, content) {
+    closeMenus();
+    dialogTitle.textContent = title;
+    dialogContent.replaceChildren();
+    if (typeof content === "function") {
+        content(dialogContent);
+    } else {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = content;
+        dialogContent.appendChild(paragraph);
+    }
+    contentDialog.hidden = false;
+    closeDialogBtn.focus();
+}
+
+function closeDialog() {
+    contentDialog.hidden = true;
+}
+
+function addDialogParagraph(parent, text) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    parent.appendChild(paragraph);
+    return paragraph;
+}
+
+function addDialogList(parent, items) {
+    const list = document.createElement("ul");
+    items.forEach(item => {
+        const entry = document.createElement("li");
+        entry.textContent = item;
+        list.appendChild(entry);
+    });
+    parent.appendChild(list);
+}
+
+function addDialogNote(parent, text) {
+    const note = document.createElement("div");
+    note.className = "dialog-note";
+    note.textContent = text;
+    parent.appendChild(note);
+}
+
+function archiveCurrentConversation() {
+    if (conversationHistory.length === 0) return true;
+
+    const firstUserMessage = conversationHistory.find(item => item.role === "user");
+    const title = firstUserMessage
+        ? firstUserMessage.parts[0].text.trim().slice(0, 72)
+        : "Untitled conversation";
+
+    const archiveEntry = {
+        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
+        title: title || "Untitled conversation",
+        updatedAt: Date.now(),
+        messages: conversationHistory.map(item => ({
+            role: item.role,
+            parts: [{ text: item.parts[0].text }]
+        }))
+    };
+
+    archivedChats.unshift(archiveEntry);
+    archivedChats = archivedChats.slice(0, MAX_ARCHIVED_CHATS);
+
+    if (!saveArchivedChats()) {
+        archivedChats = readArchivedChats();
+        return false;
+    }
+    return true;
+}
+
+function renderCurrentConversation() {
+    chatBox.replaceChildren();
+    if (conversationHistory.length === 0) {
+        showWelcomeScreen();
+        return;
+    }
+
+    conversationHistory.forEach(item => {
+        appendMessage(item.role, item.parts[0].text);
+    });
+    scrollToBottom();
+}
+
+function startNewChat() {
+    if (sendBtn.disabled) {
+        openDialog("Please wait", "A message is still being processed. Start a new chat after the current response finishes.");
+        return;
+    }
+
+    if (conversationHistory.length > 0) {
+        if (!window.confirm("Start a new chat? Your current conversation will be saved in Chat History.")) {
+            return;
+        }
+        if (!archiveCurrentConversation()) {
+            openDialog("Could not save chat", "This browser could not save the current conversation to Chat History. Your existing conversation has been kept.");
+            return;
+        }
+    }
+
+    conversationHistory.length = 0;
+    saveConversationHistory();
+    renderCurrentConversation();
+    closeMenus();
+    userInput.focus();
+}
+
+function showChatHistory() {
+    openDialog("Chat History", parent => {
+        if (archivedChats.length === 0) {
+            addDialogParagraph(parent, "No saved chats yet.");
+            addDialogNote(parent, "Start a New Chat to save your current conversation here. Chats are stored only in this browser.");
+            return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "history-list";
+
+        archivedChats.forEach(chat => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "history-entry";
+            button.dataset.restoreChat = chat.id;
+
+            const title = document.createElement("strong");
+            title.textContent = chat.title;
+
+            const date = document.createElement("small");
+            date.textContent = new Date(chat.updatedAt).toLocaleString();
+
+            button.append(title, date);
+            list.appendChild(button);
+        });
+
+        parent.appendChild(list);
+        addDialogNote(parent, "Saved conversations are stored locally in this browser, not in an online account.");
+    });
+}
+
+function restoreArchivedChat(chatId) {
+    if (sendBtn.disabled) {
+        openDialog("Please wait", "A message is still being processed. Restore a saved chat after the current response finishes.");
+        return;
+    }
+
+    const selectedIndex = archivedChats.findIndex(chat => chat.id === chatId);
+    if (selectedIndex === -1) return;
+
+    if (conversationHistory.length > 0 && !archiveCurrentConversation()) {
+        openDialog("Could not save chat", "Your current conversation could not be archived, so the saved chat was not opened.");
+        return;
+    }
+
+    const selected = archivedChats[selectedIndex];
+    conversationHistory.splice(0, conversationHistory.length, ...selected.messages);
+    archivedChats.splice(selectedIndex, 1);
+    saveArchivedChats();
+    saveConversationHistory();
+    closeDialog();
+    renderCurrentConversation();
+    userInput.focus();
+}
+
+function showExplorePanel() {
+    openDialog("Explore AI", parent => {
+        addDialogParagraph(parent, "WAREALLY AI ASSISTANT can help you explore ideas, understand concepts, and solve practical problems.");
+        addDialogList(parent, [
+            "Programming and software development",
+            "Artificial intelligence and technology",
+            "Education, science, and mathematics",
+            "Business, research, and writing",
+            "Networking, databases, and general knowledge"
+        ]);
+        addDialogNote(parent, "Ask a question in the message box to get started.");
+    });
+}
+
+function showHelpPanel() {
+    openDialog("Help & Support", parent => {
+        addDialogParagraph(parent, "Type your question in the message box and press Send, or press Enter to submit it.");
+        addDialogList(parent, [
+            "Use New Chat to save the current conversation and begin a fresh one.",
+            "Open Chat History to restore a conversation saved in this browser.",
+            "Use the three-dots menu for chat clearing, service status, privacy information, and settings information."
+        ]);
+        addDialogNote(parent, "No support email or external support channel has been configured in this app.");
+    });
+}
+
+function showAboutPanel() {
+    openDialog("About WAREALLY", parent => {
+        addDialogParagraph(parent, "WAREALLY AI ASSISTANT is a public general-purpose AI assistant from WARIL Community.");
+        addDialogParagraph(parent, "Founder, Creator & Owner: WAREALLY JR.");
+        addDialogParagraph(parent, "The assistant uses Google Gemini as its AI model provider. WAREALLY JR is the creator and owner of this chatbot, not the creator of Gemini.");
+    });
+}
+
+function showPrivacyPanel() {
+    openDialog("Privacy Information", parent => {
+        addDialogParagraph(parent, "Your current message and selected recent conversation context are sent to Google Gemini to generate a response.");
+        addDialogParagraph(parent, "Conversation history and saved chat archives are stored in this browser's local storage. They are not stored as user accounts or server-side chat records by this application.");
+        addDialogNote(parent, "Clearing browser site data can remove locally saved conversations. Avoid sharing passwords, API keys, or other sensitive information in chat.");
+    });
+}
+
+function showSettingsPanel() {
+    openDialog("Settings", parent => {
+        addDialogParagraph(parent, "There are currently no configurable account, appearance, or language preferences in this version.");
+        addDialogParagraph(parent, "Chat history is stored locally in this browser. You can manage the current conversation and saved chats using the chat menu.");
+        addDialogNote(parent, "Settings controls can be added when the application has preferences that are supported by its backend and frontend.");
+    });
+}
+
+async function showServiceStatus() {
+    openDialog("Assistant Status", "Checking application availability…");
+    try {
+        const response = await fetch("/health", { cache: "no-store" });
+        if (!response.ok) throw new Error("Health check returned an error.");
+        const data = await response.json();
+        if (data.status !== "ok") throw new Error("Application is not ready.");
+        openDialog("Assistant Status", parent => {
+            addDialogParagraph(parent, "Application server: Available");
+            addDialogNote(parent, "This check confirms that the web application process is responding. It does not test Gemini API availability.");
+        });
+    } catch (error) {
+        openDialog("Assistant Status", parent => {
+            addDialogParagraph(parent, "Application server: Unable to verify availability right now.");
+            addDialogNote(parent, "Try again shortly. This check does not test Gemini API availability.");
+        });
+    }
+}
+
+function clearCurrentChat() {
+    if (sendBtn.disabled) {
+        openDialog("Please wait", "A message is still being processed. Clear the chat after the current response finishes.");
+        return;
+    }
+    if (!window.confirm("Clear this conversation? Saved chats in Chat History will remain.")) return;
+
+    conversationHistory.length = 0;
+    saveConversationHistory();
+    renderCurrentConversation();
+    closeMenus();
+    userInput.focus();
+}
+
+mainMenuBtn.addEventListener("click", () => toggleMenu("main"));
+quickMenuBtn.addEventListener("click", () => toggleMenu("quick"));
+closeDialogBtn.addEventListener("click", closeDialog);
+
+document.addEventListener("click", event => {
+    const actionButton = event.target.closest("[data-action]");
+    if (actionButton) {
+        const action = actionButton.dataset.action;
+        if (action === "new-chat") startNewChat();
+        if (action === "chat-history") showChatHistory();
+        if (action === "explore") showExplorePanel();
+        if (action === "help") showHelpPanel();
+        if (action === "about") showAboutPanel();
+        if (action === "service-status") showServiceStatus();
+        if (action === "clear-chat") clearCurrentChat();
+        if (action === "privacy") showPrivacyPanel();
+        if (action === "settings") showSettingsPanel();
+        if (action === "close-dialog") closeDialog();
+        return;
+    }
+
+    if (event.target.closest("[data-restore-chat]")) {
+        restoreArchivedChat(event.target.closest("[data-restore-chat]").dataset.restoreChat);
+        return;
+    }
+
+    if (!event.target.closest(".chat-header") &&
+        !event.target.closest(".menu-panel")) {
+        closeMenus();
+    }
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        closeMenus();
+        if (!contentDialog.hidden) closeDialog();
+    }
+});
