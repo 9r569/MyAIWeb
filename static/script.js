@@ -854,6 +854,11 @@ document.addEventListener("click", event => {
         return;
     }
 
+    if (!event.target.closest(".history-actions")) {
+        document.querySelectorAll(".history-item-menu").forEach(item => { item.hidden = true; });
+        document.querySelectorAll("[data-history-menu]").forEach(item => item.setAttribute("aria-expanded", "false"));
+    }
+
     const historyMenuButton = event.target.closest("[data-history-menu]");
     if (historyMenuButton) {
         const entry = historyMenuButton.closest(".history-entry");
