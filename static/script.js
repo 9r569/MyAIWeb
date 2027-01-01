@@ -5,6 +5,39 @@ const welcomeScreen = document.getElementById("welcomeScreen");
 
 const HISTORY_KEY = "wareallyHistory";
 const MAX_HISTORY_ITEMS = 20;
+const SETTINGS_KEY = "wareallySettings";
+
+function readAppSettings() {
+    const defaults = { sendOnEnter: true, largeText: false };
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        return {
+            sendOnEnter: typeof saved.sendOnEnter === "boolean" ? saved.sendOnEnter : defaults.sendOnEnter,
+            largeText: typeof saved.largeText === "boolean" ? saved.largeText : defaults.largeText
+        };
+    } catch (error) {
+        console.warn("App settings could not be read; using defaults.", error);
+        return defaults;
+    }
+}
+
+let appSettings = readAppSettings();
+
+function saveAppSettings() {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+        return true;
+    } catch (error) {
+        console.warn("App settings could not be saved in this browser.", error);
+        return false;
+    }
+}
+
+function applyAppSettings() {
+    document.body.classList.toggle("large-chat-text", appSettings.largeText);
+}
+
+applyAppSettings();
 
 function readConversationHistory() {
     try {
@@ -120,7 +153,7 @@ function loadChatHistory() {
 
 sendBtn.addEventListener("click", sendMessage);
 userInput.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && appSettings.sendOnEnter) {
         event.preventDefault();
         sendMessage();
     }
@@ -494,9 +527,40 @@ function showPrivacyPanel() {
 
 function showSettingsPanel() {
     openDialog("Settings", parent => {
-        addDialogParagraph(parent, "There are currently no configurable account, appearance, or language preferences in this version.");
-        addDialogParagraph(parent, "Chat history is stored locally in this browser. You can manage the current conversation and saved chats using the chat menu.");
-        addDialogNote(parent, "Settings controls can be added when the application has preferences that are supported by its backend and frontend.");
+        addDialogParagraph(parent, "Choose how the chat interface behaves on this device. Changes are saved automatically in this browser.");
+
+        const makeToggle = (title, description, key) => {
+            const row = document.createElement("label");
+            row.className = "setting-row";
+
+            const copy = document.createElement("span");
+            copy.className = "setting-copy";
+            const strong = document.createElement("strong");
+            strong.textContent = title;
+            const detail = document.createElement("small");
+            detail.textContent = description;
+            copy.append(strong, detail);
+
+            const toggle = document.createElement("input");
+            toggle.className = "setting-toggle";
+            toggle.type = "checkbox";
+            toggle.checked = appSettings[key];
+            toggle.addEventListener("change", () => {
+                appSettings[key] = toggle.checked;
+                const saved = saveAppSettings();
+                applyAppSettings();
+                if (!saved) {
+                    addDialogNote(parent, "The browser could not save this preference. It will reset when this page is reloaded.");
+                }
+            });
+
+            row.append(copy, toggle);
+            parent.appendChild(row);
+        };
+
+        makeToggle("Press Enter to send", "When off, use the Send button to submit messages.", "sendOnEnter");
+        makeToggle("Larger chat text", "Increase the text size of messages for easier reading.", "largeText");
+        addDialogNote(parent, "These preferences affect this browser only. They do not change your account or Gemini settings.");
     });
 }
 
